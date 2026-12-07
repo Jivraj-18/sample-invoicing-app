@@ -7,6 +7,7 @@ body{font-family:system-ui,sans-serif;max-width:860px;margin:2rem auto;padding:0
 table{width:100%;border-collapse:collapse;margin:1rem 0}th,td{text-align:left;padding:.5rem;border-bottom:1px solid #ddd}
 .badge{padding:2px 10px;border-radius:12px;font-size:.8rem;font-weight:600}
 .paid{background:#d9f5e0;color:#17692e}.pending{background:#e6eefc;color:#1f4aa8}.overdue{background:#fde0e0;color:#b00020}
+#reminders .r{background:#fde0e0;border:1px solid #e9a3a3;border-radius:8px;padding:.5rem 1rem;margin:.4rem 0}#reminders .p{background:#e6eefc;border-color:#aac0ee}
 tr.od{background:#fff4f4}
 form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:.6rem;align-items:end}
 label{font-size:.8rem;display:flex;flex-direction:column;gap:2px}input,select,button{padding:.45rem;font:inherit}
@@ -14,6 +15,10 @@ button{background:#1f4aa8;color:#fff;border:0;border-radius:6px;cursor:pointer}
 </style></head><body>
 <h1>Simple Invoicing Demo</h1>
 <p class="note">Sample data only. This is a demo page, not a real accounting system. Invoices are stored in your browser (localStorage).</p>
+<section id="settings" style="border:1px solid #ddd;border-radius:8px;padding:.6rem 1rem;margin:1rem 0"><h2 style="margin:.2rem 0;font-size:1.1rem">Settings</h2>
+<label style="flex-direction:row;align-items:center;gap:8px;font-size:1rem"><input type="checkbox" id="rem" role="switch" style="width:1.2rem;height:1.2rem"> <b>Payment reminders</b></label>
+<small>Turn on to get reminders for unpaid and overdue invoices.</small></section>
+<div id="reminders" aria-live="polite"></div>
 <div id="summary"></div>
 <table><thead><tr><th>No.</th><th>Client</th><th>Item</th><th>Amount</th><th>Issued</th><th>Due</th><th>Status</th><th></th></tr></thead><tbody id="rows"></tbody></table>
 <h2>Add invoice</h2>
@@ -37,12 +42,15 @@ const ESC={"&":"&amp;","<":"&lt;",">":"&gt;"};
 const esc=s=>String(s).replace(/[&<>]/g,c=>ESC[c]);
 function render(){
  rows.innerHTML=inv.map((i,n)=>{const s=state(i);return `<tr class="${s==="overdue"?"od":""}"><td>${esc(i.no)}</td><td>${esc(i.client)}</td><td>${esc(i.item)}</td><td>${fmt(i.amount,i.cur)}</td><td>${i.issued}</td><td>${i.due}</td><td><span class="badge ${s}">${s==="overdue"?"⚠ overdue":s}</span></td><td>${s!=="paid"?`<button onclick="pay(${n})">Mark paid</button>`:""}</td></tr>`}).join("");
+ reminders.innerHTML=rem.checked?"<h3>🔔 Payment reminders</h3>"+(inv.filter(i=>state(i)!=="paid").map(i=>{const o=state(i)==="overdue";return `<div class="r ${o?"":"p"}">${o?"⚠ Overdue":"Unpaid"}: ${esc(i.no)} · ${esc(i.client)} · ${fmt(i.amount,i.cur)} · due ${i.due}</div>`}).join("")||"<p>No unpaid invoices. 🎉</p>"):"";
  const o=inv.filter(i=>state(i)==="overdue").length;
  summary.innerHTML=`<b>${inv.length}</b> invoice(s) · <b style="color:${o?"#b00020":"inherit"}">${o} overdue</b> · today is ${TODAY} (demo date)`;
 }
 function pay(n){inv[n].status="paid";save();render()}
 function defaults(){f.issued.value=TODAY;f.due.value=DUE}
 defaults();
+rem.checked=localStorage.getItem("reminders-on")==="1";
+rem.onchange=()=>{localStorage.setItem("reminders-on",rem.checked?"1":"0");render()};
 f.onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(f));
  inv.push({no:"INV-2026-"+String(inv.length+1).padStart(3,"0"),client:d.client,item:d.item,amount:+d.amount,cur:d.cur,issued:d.issued,due:d.due,status:d.status});
  save();render();f.reset();defaults()};
