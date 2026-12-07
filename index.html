@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Simple Invoicing Demo</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:860px;margin:2rem auto;padding:0 1rem;color:#222}
+.note{background:#fff8e1;border:1px solid #f0d98a;padding:.6rem 1rem;border-radius:8px;font-size:.9rem}
+table{width:100%;border-collapse:collapse;margin:1rem 0}th,td{text-align:left;padding:.5rem;border-bottom:1px solid #ddd}
+.badge{padding:2px 10px;border-radius:12px;font-size:.8rem;font-weight:600}
+.paid{background:#d9f5e0;color:#17692e}.pending{background:#e6eefc;color:#1f4aa8}.overdue{background:#fde0e0;color:#b00020}
+tr.od{background:#fff4f4}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:.6rem;align-items:end}
+label{font-size:.8rem;display:flex;flex-direction:column;gap:2px}input,select,button{padding:.45rem;font:inherit}
+button{background:#1f4aa8;color:#fff;border:0;border-radius:6px;cursor:pointer}
+</style></head><body>
+<h1>Simple Invoicing Demo</h1>
+<p class="note">Sample data only. This is a demo page, not a real accounting system. Invoices are stored in your browser (localStorage).</p>
+<div id="summary"></div>
+<table><thead><tr><th>No.</th><th>Client</th><th>Item</th><th>Amount</th><th>Issued</th><th>Due</th><th>Status</th><th></th></tr></thead><tbody id="rows"></tbody></table>
+<h2>Add invoice</h2>
+<form id="f">
+<label>Client<input name="client" required></label>
+<label>Line item<input name="item" required></label>
+<label>Amount<input name="amount" type="number" min="0" step="any" required></label>
+<label>Currency<select name="cur"><option>KRW</option><option>USD</option><option>INR</option><option>EUR</option></select></label>
+<label>Issue date<input name="issued" type="date" required></label>
+<label>Due date<input name="due" type="date" required></label>
+<label>Status<select name="status"><option>pending</option><option>paid</option></select></label>
+<button>Add invoice</button></form>
+<script>
+const KEY="invoices-demo-v1",TODAY="2026-12-07",DUE="2026-12-21";
+const seed=[{no:"INV-2026-001",client:"Samsung",item:"Consulting service (sample)",amount:1500,cur:"KRW",issued:"2026-12-07",due:DUE,status:"pending"}];
+let inv=JSON.parse(localStorage.getItem(KEY)||"null")||seed;
+const save=()=>localStorage.setItem(KEY,JSON.stringify(inv));
+const fmt=(a,c)=>new Intl.NumberFormat("en-US",{style:"currency",currency:c,maximumFractionDigits:c==="KRW"?0:2}).format(a).replace("KRW","₩");
+const state=i=>i.status==="paid"?"paid":(i.due<TODAY?"overdue":"pending");
+const ESC={"&":"&amp;","<":"&lt;",">":"&gt;"};
+const esc=s=>String(s).replace(/[&<>]/g,c=>ESC[c]);
+function render(){
+ rows.innerHTML=inv.map((i,n)=>{const s=state(i);return `<tr class="${s==="overdue"?"od":""}"><td>${esc(i.no)}</td><td>${esc(i.client)}</td><td>${esc(i.item)}</td><td>${fmt(i.amount,i.cur)}</td><td>${i.issued}</td><td>${i.due}</td><td><span class="badge ${s}">${s==="overdue"?"⚠ overdue":s}</span></td><td>${s!=="paid"?`<button onclick="pay(${n})">Mark paid</button>`:""}</td></tr>`}).join("");
+ const o=inv.filter(i=>state(i)==="overdue").length;
+ summary.innerHTML=`<b>${inv.length}</b> invoice(s) · <b style="color:${o?"#b00020":"inherit"}">${o} overdue</b> · today is ${TODAY} (demo date)`;
+}
+function pay(n){inv[n].status="paid";save();render()}
+function defaults(){f.issued.value=TODAY;f.due.value=DUE}
+defaults();
+f.onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(f));
+ inv.push({no:"INV-2026-"+String(inv.length+1).padStart(3,"0"),client:d.client,item:d.item,amount:+d.amount,cur:d.cur,issued:d.issued,due:d.due,status:d.status});
+ save();render();f.reset();defaults()};
+render();
+</script></body></html>
